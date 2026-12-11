@@ -162,6 +162,7 @@ interface FSDirHandle {
 }
 
 let activeDirHandle: FSDirHandle | null = null;
+let activeBrowserFolderName: string | null = null;
 const fileHandles = new Map<string, FSFileHandle>();
 const assetObjectUrls = new Map<string, string>();
 
@@ -292,6 +293,7 @@ export async function pickFolderDialog(): Promise<{ cancelled: boolean; workspac
     try {
       const dir = await win.showDirectoryPicker({ mode: 'readwrite' });
       activeDirHandle = dir;
+      activeBrowserFolderName = dir.name;
       fileHandles.clear();
       return { cancelled: false, workspace: `Local Folder: ${dir.name}` };
     } catch (err) {
@@ -299,7 +301,59 @@ export async function pickFolderDialog(): Promise<{ cancelled: boolean; workspac
       throw err;
     }
   }
-  throw new Error('Folder picker requires Chrome or Edge on desktop. Use "Open File" on this browser.');
+
+  // Universal folder picker fallback for LibreWolf, Firefox, and Safari
+  return new Promise((resolve) => {
+    const input = document.createElement('input') as HTMLInputElement & { webkitdirectory?: boolean };
+    input.type = 'file';
+    input.multiple = true;
+    input.webkitdirectory = true;
+    input.setAttribute('webkitdirectory', '');
+    input.setAttribute('directory', '');
+
+    input.onchange = async () => {
+      const files = Array.from(input.files || []);
+      if (files.length === 0) {
+        resolve({ cancelled: true });
+        return;
+      }
+
+      activeDirHandle = null;
+      fileHandles.clear();
+      const map: Record<string, string> = {};
+      let rootFolderName = 'Selected Folder';
+
+      for (const file of files) {
+        const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+        const parts = rel.split('/').filter(Boolean);
+        if (parts.length > 1) {
+          rootFolderName = parts[0];
+        }
+        const stripped = parts.length > 1 ? parts.slice(1).join('/') : file.name;
+
+        if (/(^|\/)(\.|node_modules|__pycache__)/.test(stripped)) continue;
+
+        if (/\.(md|markdown)$/i.test(file.name)) {
+          map[stripped] = await file.text();
+        } else if (/\.(png|jpe?g|gif|webp|svg)$/i.test(file.name)) {
+          const objUrl = URL.createObjectURL(file);
+          assetObjectUrls.set(stripped, objUrl);
+          assetObjectUrls.set(`./${stripped}`, objUrl);
+          const idx = stripped.lastIndexOf('/assets/');
+          if (idx !== -1) {
+            assetObjectUrls.set(`.${stripped.slice(idx)}`, objUrl);
+          }
+        }
+      }
+
+      activeBrowserFolderName = rootFolderName;
+      saveLocalStore(map);
+      resolve({ cancelled: false, workspace: `Local Folder: ${rootFolderName}` });
+    };
+
+    input.oncancel = () => resolve({ cancelled: true });
+    input.click();
+  });
 }
 
 export async function pickFileDialog(): Promise<{
@@ -385,7 +439,9 @@ export async function fetchFileTree(): Promise<FileTreeResponse> {
 
   const map = loadLocalStore();
   return {
-    workspace: 'Browser Workspace (Saved Locally)',
+    workspace: activeBrowserFolderName
+      ? `Local Folder: ${activeBrowserFolderName}`
+      : 'Browser Workspace (Saved Locally)',
     tree: buildTreeFromMap(map),
   };
 }
