@@ -116,6 +116,16 @@ async function svgToPngBlob(rawSvg: string, bgColor: string, scale = 3): Promise
   });
 }
 
+export async function svgToPngDataUrl(rawSvg: string, bgColor: string, scale = 2): Promise<string> {
+  const blob = await svgToPngBlob(rawSvg, bgColor, scale);
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Could not encode PNG data URL'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function downloadDiagramPng(
   rawSvg: string,
   filenameBase: string,

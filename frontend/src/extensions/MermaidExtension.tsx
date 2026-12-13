@@ -56,7 +56,7 @@ function ensureElkRegistered() {
 // Serialize mermaid renders so per-diagram theme/layout config never races
 let renderQueue: Promise<void> = Promise.resolve();
 
-function renderMermaidQueued(
+export function renderMermaidQueued(
   id: string,
   code: string,
   diagramTheme: DiagramTheme,

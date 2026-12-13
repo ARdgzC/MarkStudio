@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import {
+  Check,
   CheckCircle2,
   Code2,
   Columns2,
@@ -9,6 +10,7 @@ import {
   FileDown,
   FileText,
   FolderOpen,
+  Mail,
   Moon,
   PanelLeft,
   Play,
@@ -35,6 +37,7 @@ import { VisualEditor } from './components/VisualEditor';
 import { SlideDeckWorkspace, type SlideThemeId } from './components/SlideDeckWorkspace';
 import { PresentModal } from './components/PresentModal';
 import { joinMarkdownSlides, splitMarkdownSlides } from './utils/markdown';
+import { copyMarkdownForEmail } from './utils/copyForEmail';
 
 type ViewMode = 'document' | 'slides' | 'split' | 'raw';
 
@@ -99,6 +102,7 @@ export default function App() {
   const [presenting, setPresenting] = useState<boolean>(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [statusError, setStatusError] = useState<string>('');
+  const [emailCopyState, setEmailCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
   const [uiDark, setUiDark] = useState<boolean>(() => localStorage.getItem('ms_ui_dark') === '1');
   const [sheetDark, setSheetDark] = useState<boolean>(() => localStorage.getItem('ms_sheet_dark') === '1');
 
@@ -271,6 +275,21 @@ export default function App() {
     setActiveSlideIndex(target);
   };
 
+  const handleCopyForEmail = async () => {
+    if (!activePath || emailCopyState === 'copying') return;
+    setEmailCopyState('copying');
+    setStatusError('');
+    try {
+      const targetMd = mode === 'slides' ? slides[activeSlideIndex] ?? markdown : markdown;
+      await copyMarkdownForEmail(targetMd, activePath);
+      setEmailCopyState('copied');
+      setTimeout(() => setEmailCopyState('idle'), 2200);
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Could not copy for email');
+      setEmailCopyState('idle');
+    }
+  };
+
   const handleExportPdf = () => {
     if (!activePath) return;
     const prevTitle = document.title;
@@ -431,6 +450,27 @@ export default function App() {
           >
             <Download className="w-3.5 h-3.5 text-indigo-600" />
             <span className="hidden xl:inline">.md</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!activePath || emailCopyState === 'copying'}
+            onClick={handleCopyForEmail}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700 ui-surface disabled:opacity-40 transition-colors cursor-pointer"
+            title="Copy formatted HTML with embedded diagram PNGs for Gmail, Outlook, or Thunderbird"
+          >
+            {emailCopyState === 'copied' ? (
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
+            ) : (
+              <Mail className="w-3.5 h-3.5 text-indigo-600" />
+            )}
+            <span>
+              {emailCopyState === 'copying'
+                ? 'Copying...'
+                : emailCopyState === 'copied'
+                  ? 'Copied!'
+                  : 'Copy for Email'}
+            </span>
           </button>
 
           <button
