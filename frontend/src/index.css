@@ -497,6 +497,66 @@
     page-break-inside: avoid !important;
   }
 
+  /* Multi-page tables: preserve crisp left, right, top, and bottom borders across page breaks */
+  .ProseMirror .tableWrapper {
+    overflow: visible !important;
+    margin: 0.75rem 0 !important;
+  }
+
+  .ProseMirror table {
+    overflow: visible !important;
+    border-radius: 0 !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: none !important;
+    width: 100% !important;
+  }
+
+  .ProseMirror thead {
+    display: table-header-group !important;
+  }
+
+  .ProseMirror tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .ProseMirror th,
+  .ProseMirror td {
+    border-top: 0 !important;
+    border-left: 0 !important;
+    border-right: 1px solid #cbd5e1 !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .ProseMirror th:first-child,
+  .ProseMirror td:first-child {
+    border-left: 1px solid #cbd5e1 !important;
+  }
+
+  .ProseMirror tr:first-child th,
+  .ProseMirror tr:first-child td {
+    border-top: 1px solid #cbd5e1 !important;
+  }
+
+  .sheet-dark .ProseMirror th,
+  .sheet-dark .ProseMirror td {
+    border-right-color: #30363d !important;
+    border-bottom-color: #30363d !important;
+  }
+
+  .sheet-dark .ProseMirror th:first-child,
+  .sheet-dark .ProseMirror td:first-child {
+    border-left-color: #30363d !important;
+  }
+
+  .sheet-dark .ProseMirror tr:first-child th,
+  .sheet-dark .ProseMirror tr:first-child td {
+    border-top-color: #30363d !important;
+  }
+
   .print-slide-page {
     break-after: page !important;
     page-break-after: always !important;
