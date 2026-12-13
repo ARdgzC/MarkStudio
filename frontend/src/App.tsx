@@ -133,10 +133,6 @@ export default function App() {
       setSavedMarkdown(res.content);
       setActiveSlideIndex(0);
       setStatusError('');
-      // Auto-switch to Slides mode if filename hints presentation/deck
-      if (/slide|deck|present/i.test(res.name)) {
-        setMode('slides');
-      }
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Failed to load file');
     }
