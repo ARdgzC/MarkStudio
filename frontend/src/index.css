@@ -536,9 +536,22 @@
     border-left: 1px solid #cbd5e1 !important;
   }
 
-  .ProseMirror tr:first-child th,
-  .ProseMirror tr:first-child td {
+  .ProseMirror thead tr:first-child th,
+  .ProseMirror tbody:first-child tr:first-child th,
+  .ProseMirror tbody:first-child tr:first-child td {
     border-top: 1px solid #cbd5e1 !important;
+  }
+
+  /* When repeating headers is OFF, draw a clean top border on each split table fragment */
+  .print-no-repeat-headers .ProseMirror table {
+    border-top: 1px solid #cbd5e1 !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .print-no-repeat-headers .ProseMirror tbody:first-child tr:first-child th,
+  .print-no-repeat-headers .ProseMirror tbody:first-child tr:first-child td {
+    border-top: 0 !important;
   }
 
   .sheet-dark .ProseMirror th,
@@ -552,8 +565,14 @@
     border-left-color: #30363d !important;
   }
 
-  .sheet-dark .ProseMirror tr:first-child th,
-  .sheet-dark .ProseMirror tr:first-child td {
+  .sheet-dark .ProseMirror thead tr:first-child th,
+  .sheet-dark .ProseMirror tbody:first-child tr:first-child th,
+  .sheet-dark .ProseMirror tbody:first-child tr:first-child td {
+    border-top-color: #30363d !important;
+  }
+
+  .sheet-dark .print-no-repeat-headers .ProseMirror table,
+  .print-no-repeat-headers .sheet-dark .ProseMirror table {
     border-top-color: #30363d !important;
   }
 

@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/react';
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   Code2,
   Columns2,
   Contrast,
@@ -105,6 +106,10 @@ export default function App() {
   const [emailCopyState, setEmailCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
   const [uiDark, setUiDark] = useState<boolean>(() => localStorage.getItem('ms_ui_dark') === '1');
   const [sheetDark, setSheetDark] = useState<boolean>(() => localStorage.getItem('ms_sheet_dark') === '1');
+  const [repeatTableHeaders, setRepeatTableHeaders] = useState<boolean>(
+    () => localStorage.getItem('ms_pdf_repeat_headers') !== '0',
+  );
+  const [pdfMenuOpen, setPdfMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {
     localStorage.setItem('ms_ui_dark', uiDark ? '1' : '0');
@@ -113,6 +118,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('ms_sheet_dark', sheetDark ? '1' : '0');
   }, [sheetDark]);
+
+  useEffect(() => {
+    localStorage.setItem('ms_pdf_repeat_headers', repeatTableHeaders ? '1' : '0');
+  }, [repeatTableHeaders]);
 
   const isDirty = markdown !== savedMarkdown;
 
@@ -289,21 +298,53 @@ export default function App() {
 
   const handleExportPdf = () => {
     if (!activePath) return;
+    setPdfMenuOpen(false);
     const prevTitle = document.title;
     const cleanName = activePath.split('/').pop()?.replace(/\.(md|markdown)$/i, '') || 'document';
     document.title = cleanName;
+
+    const runPrint = () => {
+      const promoted: Array<{ thead: HTMLTableSectionElement; tbody: HTMLTableSectionElement; row: HTMLTableRowElement }> = [];
+
+      if (repeatTableHeaders) {
+        const tables = document.querySelectorAll('.ProseMirror table');
+        tables.forEach((table) => {
+          if (table.querySelector('thead')) return;
+          const tbody = table.querySelector('tbody');
+          const firstRow = tbody?.querySelector('tr');
+          if (!tbody || !firstRow) return;
+          if (firstRow.querySelector('th')) {
+            const thead = document.createElement('thead');
+            thead.appendChild(firstRow);
+            table.insertBefore(thead, tbody);
+            promoted.push({ thead, tbody, row: firstRow });
+          }
+        });
+      }
+
+      let restored = false;
+      const cleanup = () => {
+        if (restored) return;
+        restored = true;
+        for (const { thead, tbody, row } of promoted) {
+          tbody.insertBefore(row, tbody.firstChild);
+          thead.remove();
+        }
+        document.title = prevTitle;
+        window.removeEventListener('afterprint', cleanup);
+      };
+
+      window.addEventListener('afterprint', cleanup);
+      window.print();
+      setTimeout(cleanup, 1000);
+    };
+
     if (mode === 'raw') {
       setMode('document');
-      setTimeout(() => {
-        window.print();
-        document.title = prevTitle;
-      }, 350);
+      setTimeout(runPrint, 350);
       return;
     }
-    window.print();
-    setTimeout(() => {
-      document.title = prevTitle;
-    }, 500);
+    runPrint();
   };
 
   const modeBtnClass = (m: ViewMode) =>
@@ -318,7 +359,11 @@ export default function App() {
     }`;
 
   return (
-    <div className={`h-screen w-screen flex flex-col overflow-hidden bg-slate-100 print-flow ${uiDark ? 'ui-dark' : ''}`}>
+    <div
+      className={`h-screen w-screen flex flex-col overflow-hidden bg-slate-100 print-flow ${
+        uiDark ? 'ui-dark' : ''
+      } ${!repeatTableHeaders ? 'print-no-repeat-headers' : ''}`}
+    >
       {/* Top Application Header */}
       <header className="no-print h-13 shrink-0 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-3 z-30">
         {/* Left: Sidebar Toggle + Brand + Active File */}
@@ -470,16 +515,57 @@ export default function App() {
             </span>
           </button>
 
-          <button
-            type="button"
-            disabled={!activePath}
-            onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700 ui-surface disabled:opacity-40 transition-colors cursor-pointer"
-            title="Export rendered preview as PDF"
-          >
-            <FileDown className="w-3.5 h-3.5 text-rose-500" />
-            Export PDF
-          </button>
+          <div className="relative inline-flex">
+            <button
+              type="button"
+              disabled={!activePath}
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-l-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700 ui-surface disabled:opacity-40 transition-colors cursor-pointer"
+              title="Export rendered preview as PDF"
+            >
+              <FileDown className="w-3.5 h-3.5 text-rose-500" />
+              Export PDF
+            </button>
+            <button
+              type="button"
+              disabled={!activePath}
+              onClick={() => setPdfMenuOpen((v) => !v)}
+              className="px-1.5 py-1.5 rounded-r-lg text-xs bg-white border border-l-0 border-slate-200 text-slate-500 hover:border-indigo-400 hover:text-indigo-700 ui-surface disabled:opacity-40 transition-colors cursor-pointer"
+              title="PDF export options"
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+
+            {pdfMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 w-64 rounded-xl bg-white border border-slate-200 shadow-lg p-3 z-40 text-slate-800 space-y-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  PDF Export Options
+                </div>
+                <label className="flex items-start gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={repeatTableHeaders}
+                    onChange={(e) => setRepeatTableHeaders(e.target.checked)}
+                    className="mt-0.5 rounded accent-indigo-600"
+                  />
+                  <span>
+                    <strong className="block text-slate-800">Repeat table headers on new pages</strong>
+                    <span className="text-[11px] text-slate-500">
+                      When off, split tables show a clean top border only.
+                    </span>
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  Export PDF Now
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
