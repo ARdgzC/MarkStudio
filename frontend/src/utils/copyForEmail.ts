@@ -1,6 +1,11 @@
 import type { JSONContent } from '@tiptap/core';
 import { markdownToTiptap } from './markdown';
-import { renderMermaidQueued } from '../extensions/MermaidExtension';
+import {
+  getDiagramViewPref,
+  renderMermaidQueued,
+  type DiagramLayout,
+  type DiagramTheme,
+} from '../extensions/MermaidExtension';
 import { svgToPngDataUrl } from './exportDiagram';
 import { resolveAssetUrl } from '../api';
 
@@ -176,15 +181,19 @@ async function renderBlockHtml(
     case 'mermaidBlock': {
       const code = String(node.attrs?.code ?? '').trim();
       diagramIdxRef.count += 1;
+      const pref = getDiagramViewPref(code);
+      const theme = (node.attrs?.diagramTheme as DiagramTheme | undefined) ?? pref.theme;
+      const layout = (node.attrs?.diagramLayout as DiagramLayout | undefined) ?? pref.layout;
+      const bgColor = theme === 'dark' ? '#181a1f' : '#ffffff';
       try {
         const rawSvg = await renderMermaidQueued(
           `mmd_email_${diagramIdxRef.count}_${Date.now()}`,
           code,
-          'dark',
-          'elk',
+          theme,
+          layout,
           false,
         );
-        const pngDataUrl = await svgToPngDataUrl(rawSvg, '#181a1f', 2);
+        const pngDataUrl = await svgToPngDataUrl(rawSvg, bgColor, 2);
         return `<div style="margin:16px 0;text-align:center;"><img src="${pngDataUrl}" alt="Diagram ${diagramIdxRef.count}" style="max-width:100%;height:auto;border-radius:8px;border:1px solid #cbd5e1;display:inline-block;" /></div>`;
       } catch {
         return `<pre style="margin:14px 0;padding:12px;background-color:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;">${escapeHtml(code)}</pre>`;
@@ -236,8 +245,12 @@ async function renderBlockHtml(
   }
 }
 
-export async function buildEmailHtml(markdown: string, docPath: string): Promise<string> {
-  const doc = markdownToTiptap(markdown);
+export async function buildEmailHtml(
+  markdown: string,
+  docPath: string,
+  editorDoc?: JSONContent | null,
+): Promise<string> {
+  const doc = editorDoc ?? markdownToTiptap(markdown);
   const diagramIdxRef = { count: 0 };
   const parts = await Promise.all(
     (doc.content ?? []).map((block) => renderBlockHtml(block, docPath, diagramIdxRef)),
@@ -245,8 +258,12 @@ export async function buildEmailHtml(markdown: string, docPath: string): Promise
   return `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;max-width:780px;line-height:1.6;">${parts.filter(Boolean).join('\n')}</div>`;
 }
 
-export async function copyMarkdownForEmail(markdown: string, docPath: string): Promise<void> {
-  const html = await buildEmailHtml(markdown, docPath);
+export async function copyMarkdownForEmail(
+  markdown: string,
+  docPath: string,
+  editorDoc?: JSONContent | null,
+): Promise<void> {
+  const html = await buildEmailHtml(markdown, docPath, editorDoc);
 
   // Preferred modern Clipboard API (Chrome, Edge, Safari, modern Firefox)
   if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {

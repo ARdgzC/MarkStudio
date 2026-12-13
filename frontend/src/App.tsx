@@ -281,7 +281,8 @@ export default function App() {
     setStatusError('');
     try {
       const targetMd = mode === 'slides' ? slides[activeSlideIndex] ?? markdown : markdown;
-      await copyMarkdownForEmail(targetMd, activePath);
+      const liveDoc = mode !== 'raw' && editor ? editor.getJSON() : null;
+      await copyMarkdownForEmail(targetMd, activePath, liveDoc);
       setEmailCopyState('copied');
       setTimeout(() => setEmailCopyState('idle'), 2200);
     } catch (err) {

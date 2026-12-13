@@ -42,8 +42,14 @@ import {
   type SequenceModel,
 } from '../utils/mermaidModel';
 
-type DiagramTheme = 'light' | 'dark' | 'classic';
-type DiagramLayout = 'elk' | 'dagre';
+export type DiagramTheme = 'light' | 'dark' | 'classic';
+export type DiagramLayout = 'elk' | 'dagre';
+
+const diagramViewPrefs = new Map<string, { theme: DiagramTheme; layout: DiagramLayout }>();
+
+export function getDiagramViewPref(code: string): { theme: DiagramTheme; layout: DiagramLayout } {
+  return diagramViewPrefs.get(code.trim()) ?? { theme: 'dark', layout: 'elk' };
+}
 
 let elkRegistered = false;
 function ensureElkRegistered() {
@@ -184,10 +190,26 @@ function MermaidNodeView({ node, updateAttributes, deleteNode, selected }: NodeV
   const [tab, setTab] = useState<'visual' | 'code'>('visual');
   const [zoom, setZoom] = useState<number>(100);
   const [fullscreen, setFullscreen] = useState<boolean>(false);
-  const [diagramTheme, setDiagramTheme] = useState<DiagramTheme>('dark');
-  const [diagramLayout, setDiagramLayout] = useState<DiagramLayout>('elk');
+  const diagramTheme = (node.attrs.diagramTheme as DiagramTheme) || 'dark';
+  const diagramLayout = (node.attrs.diagramLayout as DiagramLayout) || 'elk';
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const [exportStatus, setExportStatus] = useState<'idle' | 'busy' | 'copied'>('idle');
+
+  const setDiagramTheme = (nextTheme: DiagramTheme) => {
+    diagramViewPrefs.set(code.trim(), { theme: nextTheme, layout: diagramLayout });
+    updateAttributes({ diagramTheme: nextTheme });
+  };
+
+  const setDiagramLayout = (nextLayout: DiagramLayout) => {
+    diagramViewPrefs.set(code.trim(), { theme: diagramTheme, layout: nextLayout });
+    updateAttributes({ diagramLayout: nextLayout });
+  };
+
+  useEffect(() => {
+    if (code.trim()) {
+      diagramViewPrefs.set(code.trim(), { theme: diagramTheme, layout: diagramLayout });
+    }
+  }, [code, diagramTheme, diagramLayout]);
 
   const model = useMemo<MermaidModel>(() => parseMermaid(code), [code]);
 
@@ -1333,6 +1355,12 @@ export const MermaidExtension = Node.create({
     return {
       code: {
         default: MERMAID_TEMPLATES.flowchart.code,
+      },
+      diagramTheme: {
+        default: 'dark',
+      },
+      diagramLayout: {
+        default: 'elk',
       },
     };
   },
