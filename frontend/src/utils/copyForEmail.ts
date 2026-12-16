@@ -126,15 +126,17 @@ async function renderBlockHtml(
     }
 
     case 'orderedList': {
+      const start = Number(node.attrs?.start ?? 1);
       const items = await Promise.all(
         (node.content ?? []).map(async (li) => {
-          const inner = (
-            await Promise.all((li.content ?? []).map((c) => renderBlockHtml(c, docPath, diagramIdxRef)))
-          ).join('');
-          return `<li style="margin:4px 0;font-size:14px;line-height:1.6;color:#1e293b;">${inner.replace(/^<p[^>]*>|<\/p>$/g, '')}</li>`;
+          const blocks = await Promise.all(
+            (li.content ?? []).map((c) => renderBlockHtml(c, docPath, diagramIdxRef)),
+          );
+          const inner = blocks.length === 1 ? blocks[0].replace(/^<p[^>]*>|<\/p>$/g, '') : blocks.join('');
+          return `<li style="margin:6px 0;font-size:14px;line-height:1.6;color:#1e293b;">${inner}</li>`;
         }),
       );
-      return `<ol style="margin:8px 0 12px 0;padding-left:22px;">${items.join('')}</ol>`;
+      return `<ol start="${start}" style="margin:8px 0 12px 0;padding-left:22px;">${items.join('')}</ol>`;
     }
 
     case 'taskList': {

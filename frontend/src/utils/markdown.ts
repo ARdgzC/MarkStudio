@@ -295,35 +295,98 @@ export function markdownToTiptap(markdown: string): JSONContent {
       continue;
     }
 
-    // Bullet List
+    // Bullet List (supports indented continuation paragraphs and nested lists)
     if (/^[-*+]\s+/.test(trimmed)) {
       const items: JSONContent[] = [];
       while (i < lines.length) {
-        const m = /^[-*+]\s+(.*)$/.exec(lines[i].trim());
-        if (!m || /^\[([ xX])\]\s+/.test(m[1])) break;
-        items.push({
-          type: 'listItem',
-          content: [paragraphNode(m[1])],
-        });
-        i++;
+        // Allow blank lines between loose bullet items
+        let peek = i;
+        while (peek < lines.length && lines[peek].trim() === '') peek++;
+        if (peek >= lines.length) break;
+        const m = /^[-*+]\s+(.*)$/.exec(lines[peek].trim());
+        if (!m || /^\[([ xX])\]\s+/.test(m[1]) || /^(\t| {2,})/.test(lines[peek])) break;
+        i = peek + 1;
+
+        const contLines: string[] = [];
+        while (i < lines.length) {
+          if (lines[i].trim() === '') {
+            let nextNonBlank = i + 1;
+            while (nextNonBlank < lines.length && lines[nextNonBlank].trim() === '') nextNonBlank++;
+            if (nextNonBlank < lines.length && /^(\t| {2,})/.test(lines[nextNonBlank])) {
+              contLines.push('');
+              i++;
+              continue;
+            }
+            break;
+          }
+          if (/^(\t| {2,})/.test(lines[i])) {
+            contLines.push(lines[i].replace(/^(\t| {2,4})/, ''));
+            i++;
+            continue;
+          }
+          break;
+        }
+
+        const itemContent: JSONContent[] = [paragraphNode(m[1])];
+        if (contLines.length > 0) {
+          const nested = markdownToTiptap(contLines.join('\n')).content ?? [];
+          itemContent.push(...nested);
+        }
+        items.push({ type: 'listItem', content: itemContent });
       }
       docContent.push({ type: 'bulletList', content: items });
       continue;
     }
 
-    // Ordered List
+    // Ordered List (supports indented continuation paragraphs, nested bullets, and custom start numbers)
     if (/^\d+\.\s+/.test(trimmed)) {
+      const firstMatch = /^(\d+)\.\s+(.*)$/.exec(trimmed);
+      const startNum = firstMatch ? parseInt(firstMatch[1], 10) || 1 : 1;
       const items: JSONContent[] = [];
+
       while (i < lines.length) {
-        const m = /^\d+\.\s+(.*)$/.exec(lines[i].trim());
+        // Allow blank lines between loose numbered items
+        let peek = i;
+        while (peek < lines.length && lines[peek].trim() === '') peek++;
+        if (peek >= lines.length) break;
+        if (/^(\t| {2,})/.test(lines[peek])) break;
+        const m = /^\d+\.\s+(.*)$/.exec(lines[peek].trim());
         if (!m) break;
-        items.push({
-          type: 'listItem',
-          content: [paragraphNode(m[1])],
-        });
-        i++;
+        i = peek + 1;
+
+        const contLines: string[] = [];
+        while (i < lines.length) {
+          if (lines[i].trim() === '') {
+            let nextNonBlank = i + 1;
+            while (nextNonBlank < lines.length && lines[nextNonBlank].trim() === '') nextNonBlank++;
+            if (nextNonBlank < lines.length && /^(\t| {2,})/.test(lines[nextNonBlank])) {
+              contLines.push('');
+              i++;
+              continue;
+            }
+            break;
+          }
+          if (/^(\t| {2,})/.test(lines[i])) {
+            contLines.push(lines[i].replace(/^(\t| {2,4})/, ''));
+            i++;
+            continue;
+          }
+          break;
+        }
+
+        const itemContent: JSONContent[] = [paragraphNode(m[1])];
+        if (contLines.length > 0) {
+          const nested = markdownToTiptap(contLines.join('\n')).content ?? [];
+          itemContent.push(...nested);
+        }
+        items.push({ type: 'listItem', content: itemContent });
       }
-      docContent.push({ type: 'orderedList', content: items });
+
+      docContent.push({
+        type: 'orderedList',
+        attrs: { start: startNum },
+        content: items,
+      });
       continue;
     }
 
@@ -403,13 +466,43 @@ function serializeBlock(node: JSONContent): string {
 
     case 'bulletList':
       return (node.content ?? [])
-        .map((item) => `- ${(item.content ?? []).map(serializeBlock).join('\n  ')}`)
+        .map((item) => {
+          const children = (item.content ?? []).map(serializeBlock);
+          if (children.length === 0) return '- ';
+          const [first, ...rest] = children;
+          const indentedRest = rest
+            .map((block) =>
+              block
+                .split('\n')
+                .map((l) => (l ? `  ${l}` : ''))
+                .join('\n'),
+            )
+            .join('\n');
+          return indentedRest ? `- ${first}\n${indentedRest}` : `- ${first}`;
+        })
         .join('\n');
 
-    case 'orderedList':
+    case 'orderedList': {
+      const start = Number(node.attrs?.start ?? 1);
       return (node.content ?? [])
-        .map((item, idx) => `${idx + 1}. ${(item.content ?? []).map(serializeBlock).join('\n   ')}`)
+        .map((item, idx) => {
+          const children = (item.content ?? []).map(serializeBlock);
+          const prefix = `${start + idx}. `;
+          const pad = ' '.repeat(prefix.length);
+          if (children.length === 0) return prefix;
+          const [first, ...rest] = children;
+          const indentedRest = rest
+            .map((block) =>
+              block
+                .split('\n')
+                .map((l) => (l ? `${pad}${l}` : ''))
+                .join('\n'),
+            )
+            .join('\n');
+          return indentedRest ? `${prefix}${first}\n${indentedRest}` : `${prefix}${first}`;
+        })
         .join('\n');
+    }
 
     case 'taskList':
       return (node.content ?? [])
