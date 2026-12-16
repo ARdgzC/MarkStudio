@@ -378,9 +378,11 @@ export default function App() {
           </button>
 
           <div className="flex items-center gap-2 pr-2 border-r border-slate-200/70">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center shadow-xs">
-              <Sparkles className="w-4 h-4" />
-            </div>
+            <img
+              src="./favicon.svg"
+              alt="MarkStudio"
+              className="w-7 h-7 rounded-lg shadow-xs shrink-0"
+            />
             <span className="font-bold text-sm tracking-tight text-slate-900 ui-text-primary hidden sm:inline">
               MarkStudio
             </span>
