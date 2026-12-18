@@ -26,12 +26,21 @@ import {
 } from 'lucide-react';
 import { MERMAID_TEMPLATES } from '../utils/mermaidModel';
 
+const FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20, 22, 24];
+
 interface RibbonToolbarProps {
   editor: Editor | null;
   isSlideMode: boolean;
+  fontSize: number;
+  onFontSizeChange: (size: number) => void;
 }
 
-export function RibbonToolbar({ editor, isSlideMode }: RibbonToolbarProps) {
+export function RibbonToolbar({
+  editor,
+  isSlideMode,
+  fontSize,
+  onFontSizeChange,
+}: RibbonToolbarProps) {
   const [openMenu, setOpenMenu] = useState<'diagram' | 'table' | 'callout' | null>(null);
   const [tableHover, setTableHover] = useState<{ rows: number; cols: number }>({ rows: 3, cols: 3 });
 
@@ -111,6 +120,50 @@ export function RibbonToolbar({ editor, isSlideMode }: RibbonToolbarProps) {
             <option value="2">Heading 2</option>
             <option value="3">Heading 3</option>
           </select>
+        </div>
+
+        {/* Sheet and PDF Font Size Control */}
+        <div
+          className="flex items-center gap-0.5 pr-2 border-r border-slate-200"
+          title="Preview sheet and PDF export font size"
+        >
+          <button
+            type="button"
+            disabled={fontSize <= FONT_SIZES[0]}
+            onClick={() => {
+              const idx = FONT_SIZES.findIndex((s) => s >= fontSize);
+              const prev = FONT_SIZES[Math.max(0, (idx === -1 ? FONT_SIZES.length : idx) - 1)];
+              onFontSizeChange(prev);
+            }}
+            className={`${btnClass()} px-1.5 text-xs font-semibold disabled:opacity-35`}
+            title="Decrease sheet font size"
+          >
+            A-
+          </button>
+          <select
+            value={fontSize}
+            onChange={(e) => onFontSizeChange(Number(e.target.value))}
+            className="text-xs font-medium px-1.5 py-1.5 rounded-md border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-indigo-400 cursor-pointer"
+            aria-label="Sheet and PDF font size"
+          >
+            {FONT_SIZES.map((s) => (
+              <option key={s} value={s}>
+                {s}px
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={fontSize >= FONT_SIZES[FONT_SIZES.length - 1]}
+            onClick={() => {
+              const next = FONT_SIZES.find((s) => s > fontSize);
+              if (next) onFontSizeChange(next);
+            }}
+            className={`${btnClass()} px-1.5 text-xs font-semibold disabled:opacity-35`}
+            title="Increase sheet font size"
+          >
+            A+
+          </button>
         </div>
 
         {/* Inline Marks */}

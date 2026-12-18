@@ -106,6 +106,10 @@ export default function App() {
   const [emailCopyState, setEmailCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
   const [uiDark, setUiDark] = useState<boolean>(() => localStorage.getItem('ms_ui_dark') === '1');
   const [sheetDark, setSheetDark] = useState<boolean>(() => localStorage.getItem('ms_sheet_dark') === '1');
+  const [fontSize, setFontSize] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('ms_sheet_font_size'));
+    return Number.isFinite(saved) && saved >= 11 && saved <= 24 ? saved : 16;
+  });
   const [repeatTableHeaders, setRepeatTableHeaders] = useState<boolean>(
     () => localStorage.getItem('ms_pdf_repeat_headers') !== '0',
   );
@@ -118,6 +122,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('ms_sheet_dark', sheetDark ? '1' : '0');
   }, [sheetDark]);
+
+  useEffect(() => {
+    localStorage.setItem('ms_sheet_font_size', String(fontSize));
+  }, [fontSize]);
 
   useEffect(() => {
     localStorage.setItem('ms_pdf_repeat_headers', repeatTableHeaders ? '1' : '0');
@@ -360,6 +368,7 @@ export default function App() {
 
   return (
     <div
+      style={{ '--sheet-font-size': `${fontSize}px` } as React.CSSProperties}
       className={`h-screen w-screen flex flex-col overflow-hidden bg-slate-100 print-flow ${
         uiDark ? 'ui-dark' : ''
       } ${!repeatTableHeaders ? 'print-no-repeat-headers' : ''}`}
@@ -610,7 +619,14 @@ export default function App() {
           ) : (
             <>
               {/* Word / PowerPoint Visual Ribbon (hidden in pure Raw MD mode) */}
-              {mode !== 'raw' && <RibbonToolbar editor={editor} isSlideMode={mode === 'slides'} />}
+              {mode !== 'raw' && (
+                <RibbonToolbar
+                  editor={editor}
+                  isSlideMode={mode === 'slides'}
+                  fontSize={fontSize}
+                  onFontSizeChange={setFontSize}
+                />
+              )}
 
               {/* Mode: Word-like Document */}
               {mode === 'document' && (

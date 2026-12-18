@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "Building frontend if needed..."
-if [ ! -d "$ROOT_DIR/frontend/dist" ]; then
+DIST_INDEX="$ROOT_DIR/frontend/dist/index.html"
+if [ ! -f "$DIST_INDEX" ] || [ -n "$(find "$ROOT_DIR/frontend/src" "$ROOT_DIR/frontend/public" "$ROOT_DIR/frontend/index.html" -type f -newer "$DIST_INDEX" 2>/dev/null | head -n 1)" ]; then
   npm --prefix "$ROOT_DIR/frontend" run build
 fi
 

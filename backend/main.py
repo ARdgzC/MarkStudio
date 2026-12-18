@@ -348,6 +348,14 @@ def get_asset(path: str = Query(...), doc_path: str = Query(default="")) -> File
     return FileResponse(target, media_type=media_type or "application/octet-stream")
 
 
+@app.middleware("http")
+async def no_cache_html(request: Any, call_next: Any) -> Any:
+    response = await call_next(request)
+    if request.url.path in {"/", "/index.html", "/favicon.svg"}:
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
+
+
 # Serve built React app if present
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 if FRONTEND_DIST.exists():
